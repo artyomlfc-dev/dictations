@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Перевод с русского на китайский</title>
+<style>
+:root{
+  --bg:#f7f4ee; --ink:#26221c; --muted:#6b645a; --accent:#8c1f28; --accent2:#1f5c8c;
+  --card:#ffffff; --line:#e3dcd0; --ok:#2e7d32; --warn:#b26a00;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Georgia,"Times New Roman",serif;padding:24px 12px 60px}
+.wrap{max-width:880px;margin:0 auto}
+h1{font-size:26px;margin-bottom:4px}
+.sub{color:var(--muted);font-size:14px;margin-bottom:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+label{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
+input[type=text],textarea{width:100%;border:1px solid var(--line);border-radius:6px;padding:9px 11px;font:17px/1.5 "Noto Sans CJK SC","Microsoft YaHei",sans-serif;background:#fffdf9;color:var(--ink)}
+textarea{min-height:64px;resize:vertical}
+.ru{font-size:17px;margin-bottom:8px}
+.ru b{color:var(--accent)}
+textarea:focus,input:focus{outline:2px solid var(--accent2);outline-offset:-1px}
+.btn{display:inline-block;border:none;border-radius:8px;background:var(--accent);color:#fff;padding:12px 26px;font-size:17px;cursor:pointer;font-family:inherit}
+.btn:hover{background:#6f161e}
+.btn.ghost{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+.btn.small{padding:6px 14px;font-size:14px}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.row>.fld{flex:1;min-width:200px}
+.note{font-size:13.5px;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:#f0ebe1}
+td.num{font-weight:bold;white-space:nowrap}
+.total{font-size:20px;margin:14px 0 6px}
+.total b{color:var(--accent);font-size:26px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 6px;margin-left:6px}
+details{margin-top:10px}
+summary{cursor:pointer;color:var(--accent2);font-size:14px}
+.gr{color:var(--ok)}
+.link{background:none;border:none;color:var(--accent2);cursor:pointer;font-size:13.5px;text-decoration:underline;font-family:inherit}
+#screen-test,#screen-result,#screen-teacher{display:none}
+.att{user-select:none}
+.hidden{display:none!important}
+.grade-line{font-size:15px;margin:4px 0 14px}
+.grade-line input{width:80px;font-size:15px;padding:4px 8px}
+@media(max-width:640px){body{padding:12px 8px 40px}h1{font-size:21px}.card{padding:14px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- СТАРТ -->
+  <section id="screen-start">
+    <h1>Перевод с русского на китайский</h1>
+    <p class="sub">Переведите предложения с русского на китайский</p>
+    <div class="card">
+      <div class="row">
+        <div class="fld"><label>Фамилия, имя</label><input type="text" id="st-name" autocomplete="off"></div>
+        <div class="fld"><label>Группа</label><input type="text" id="st-group" autocomplete="off"></div>
+      </div>
+      <div style="margin-top:16px">
+        <button class="btn" id="btn-start">Начать работу</button>
+        <span class="note" style="margin-left:12px">11 предложений · итог — средний балл</span>
+      </div>
+      <p class="note" style="margin-top:14px">Переведите все предложения, затем нажмите «Сдать работу». Результат — предварительный: окончательную оценку ставит преподаватель.</p>
+    </div>
+    <button class="link" id="link-teacher">Вход для преподавателя</button>
+  </section>
+
+  <!-- ТЕСТ -->
+  <section id="screen-test">
+    <p class="sub" id="test-head"></p>
+    <div id="items"></div>
+    <button class="btn" id="btn-submit">Сдать работу</button>
+    <p class="note" style="margin-top:10px">Черновик сохраняется автоматически в этом браузере.</p>
+  </section>
+
+  <!-- РЕЗУЛЬТАТ -->
+  <section id="screen-result">
+    <h1>Результат (предварительный)</h1>
+    <p class="sub">Окончательную оценку ставит преподаватель.</p>
+    <div class="card">
+      <div id="result-table"></div>
+      <p class="total">Средний балл: <b id="res-mean">–</b> <span class="note">из 10</span></p>
+      <p class="note" id="res-note"></p>
+      <details id="res-details"></details>
+    </div>
+  </section>
+
+  <!-- ПРЕПОДАВАТЕЛЬ -->
+  <section id="screen-teacher">
+    <h1>Панель преподавателя</h1>
+    <div class="card" id="teacher-gate">
+      <label>Пароль</label>
+      <input type="password" id="teacher-pass" style="max-width:220px">
+      <button class="btn small" id="btn-teacher-login" style="margin-left:10px">Войти</button>
+    </div>
+    <div class="card hidden" id="teacher-body">
+      <div style="margin-bottom:12px">
+        <button class="btn small ghost" id="btn-teacher-back">← На старт</button>
+        <button class="btn small ghost" id="btn-teacher-clear" style="margin-left:8px">Очистить все записи</button>
+      </div>
+      <div id="teacher-list"></div>
+    </div>
+  </section>
+
+</div>
+<script>
+/* ==================== ДАННЫЕ ==================== */
+
+/* Известная лексика (уроки 31–36 зелёное/жёлтое + тематическая таблица) —
+   нужна для оценки ВСЕЙ лексики и подсчёта незнакомых слов. */
+const DICT = ("长 时间 已经 第 次 学校 大学 希望 语言 路 苦 小时 天气 钟 首都 辛苦 主意 年级 实现 社会 国际 华侨 " +
+"最 过 以前 看病 正常 查 地方 遍 得病 先 脏 拿 病 长城 眼睛 这样 最近 近 血 手表 检查 鼻子 耳朵 知识 西安 医务所 " +
+"雨 雪 下雨 下雪 风 敲 公园 叶 树 热 暖和 凉快 冷 觉得 晴 晴天 阴 阴天 怕 首 百 刮风 梅花 开花 颐和园 香山 " +
+"图片 着 封 寄 发 有的 挂 牌子 放 躺 明信片 营业员 地 大声 墙 姓名 下边 收 指 为什么 天安门 短信 信封 收信人 寄信人 邮局 邮票 挂号 柜台 航空 南京 " +
+"考试 成绩 专业 机会 放假 请假 假期 奇怪 情况 挣钱 着急 说话 赚钱 学期 利用 " +
+"套 茶具 家具 便宜 自行车 瓷器 售货员 历史 质量 薄 厚 种 茶碗 碗 一共 块 元 毛 分 茶壶 只 画 画儿 零 齐白石 百货大楼 生产 玉 发展 提高 找 景德镇 " +
+"你 我 哥哥 他 弟弟 他们 朋友 爸爸 妈妈 你们 大夫 她 人 我们 老师 中国人 您 留学生 学生 女人 先生 她们 男人 家 家人 姐姐 妹妹 爱人 女朋友 男朋友 孩子 男孩子 女孩子 服务员 姑娘 小姐 同学 太太 工人 农民 自己 教练 翻译 人民 作家 大家 大使 参赞 夫人 李 王 丁云 安娜 王书文 莫斯科 安德烈 玛莎 " +
+"中国 俄罗斯 德国 法国 英国 美国 日本 北京 上海 长江 黄河 " +
+"车 书 地图 茶 画报 词典 字 笔 纸 信 汉字 杂志 报纸 裙子 票 衬衫 电影 咖啡 饭 花茶 红茶 可乐 杯子 瓶子 啤酒 民歌 歌 地址 门 桌子 椅子 电视 电话 课文 照片 点心 火车 电车 河 鱼 汤 面包 火腿 腿 奶酪 矿泉水 水 酒 茅台酒 葡萄酒 葡萄 菜 筷子 李子 工厂 " +
+"学院 宿舍 商店 银行 书店 系 阅览室 图书馆 那儿 这儿 食堂 电影院 咖啡馆 花园 后边 前边 里边 外边 上边 下边 左边 右边 旁边 对面 中间 房子 房间 餐厅 客厅 书房 厨房 卧室 洗澡间 工厂 城外 农村 河边 海边 大使馆 楼 楼上 楼下 " +
+"汉语 姓 外语 号 俄语 英语 名字 中文 语法 口语 京剧 课 事 天 问题 音乐 辅导 班 空儿 意思 新闻 代表团 参观 访问 生词 练习 错 文学 理想 成语 健康 友谊 文化 " +
+"现在 晚上 以后 上午 中午 下午 有时候 昨天 今天 明天 去年 今年 明年 星期 上个星期 这个星期 下个星期 星期一 星期二 星期三 星期四 星期五 星期六 星期天 星期日 上个月 这个月 下个月 总是 总 老 " +
+"很 也 不 都 的 那 这 再 常 喂 啊 一下儿 对 了 和 没 没有 行 给 还 互相 太 在 从 跟 一起 每 多 少 别 一定 真 非常 吧 更 呢 正在 得 哪里 一点儿 或者 就 可是 为 又 到 要 会 能 应该 愿意 可能 比 但 " +
+"想 看 请 喝 欢迎 谢谢 叫 学习 学 坐 画 住 用 见 认识 买 卖 介绍 说 做 工作 有 写 当 找 穿 差 等 走 吃 休息 服务 喜欢 听 唱 让 祝贺 参加 知道 感谢 跳 像 开 整理 洗 接 复习 闻 打 玩儿 出发 锻炼 回答 念 懂 停 准备 研究 翻译 加深 了解 开始 待 尝 试 尝试 " +
+"问 告诉 教 帮助 借 辅导 祝 送 进 去 来 回 吸烟 上课 下课 上班 下班 起床 吃饭 睡觉 唱歌 跳舞 洗澡 游泳 钓鱼 念书 教书 停车 谈话 聊天儿 做饭 干杯 " +
+"生日 舞会 晚会 音乐会 参观 招待会 " +
+"好 忙 大 老 客气 贵 对 新 旧 绿 白 黑 红 古典 现代 有意思 好看 好吃 好喝 好用 高兴 年轻 轻 漂亮 小 友好 好玩儿 难 难看 难吃 难喝 难学 认真 晚 早 快 慢 不错 深 有名 容易 " +
+"吗 呢 谁 什么 哪儿 多少 几 哪 怎么样 怎么 为什么 一 二 两 三 四 五 六 七 八 九 十 个 本 口 家 条 件 张 点 刻 半 杯 瓶 听 岁 束 间 座 把 支 台 些 位 俩 " +
+"经理 从来 一边 分钟 迟到 收到").split(/\s+/);
+
+/* 11 предложений.
+   g: опорные грамматические конструкции (все равновесны, 5 баллов делятся поровну)
+   v.e: вся ожидаемая лексика; v.a: допустимые синонимы
+   s: маркеры книжного стиля */
+const ITEMS = [
+{ru:"Осмотрев в течение получаса новый завод, они поездом вернулись в институт.",
+ ref:["他们参观了新工厂半个小时，就坐火车回学院了。","他们参观了半个小时新工厂，就坐火车回学院了。","他们参观了新工厂半小时，就坐火车回学院了。"],
+ g:[["V+了+时长","参观了（新工厂）？半（个）？（多）？小时|参观了半小时"],
+    ["就","就（坐|回|去|到）"],
+    ["подлежащее впереди","^（他们|她们）"],
+    ["了 завершения","（回|到|去）学院了|回到了学院"]],
+ v:{e:[["参观"],["工厂"],["半个","半小时"],["小时"],["火车"],["学院","学校"],["新"]]},
+ s:["参观了","就（坐|回|去|到）"]},
+
+{ru:"Друзья протанцевали не час с лишним, а только полчаса.",
+ ref:["朋友们没有跳一个多小时的舞，只跳了半个小时。","朋友们只跳了半个小时，没有跳一个多小时。"],
+ g:[["没有…只…","没有.{0,8}（只|才）|（只|才）.{0,12}没有"],
+    ["V+了+时长","跳了（半个|一个多|半个多|一个半|一个）小时"],
+    ["«полчаса»","半个小时|半小时"],
+    ["подлежащее впереди","^朋友们"]],
+ v:{e:[["朋友"],["跳"],["舞","跳舞","半个小时"],["多"],["小时"],["半"]]},
+ s:["没有.{0,10}（只|才）|（只|才）.{0,12}没有","一个多小时"]},
+
+{ru:"С тех пор как управляющий Ван уехал, от него не было мне ни одного письма.",
+ ref:["王经理走了以后，我没有收到过他的一封信。","王经理走了以后，他的一封信我也没收到过。"],
+ g:[["从…以后","走了以后|走了之后"],
+    ["没…过","没（有）？收到（过|了）"],
+    ["счётное+сущ.","一封（的）？信|他的信"],
+    ["подлежащее впереди","^王经理|^王先生"]],
+ v:{e:[["王经理","王先生"],["走"],["以后","之后"],["收到","收"],["封"],["信"]]},
+ s:["走了以后|走了之后","没（有）？收到"]},
+
+{ru:"Мне никогда раньше не приходилось танцевать.",
+ ref:["我以前从来没有跳过舞。","我以前一次也没有跳过舞。"],
+ g:[["以前","以前"],
+    ["从来没有 / 一次也没有","从来没有|一次（也|都）没有"],
+    ["过 (опыт)","跳过舞|没（有）？跳过"],
+    ["V-O 跳舞","跳舞|舞"]],
+ v:{e:[["以前"],["从来","一次"],["跳"],["舞","跳舞"]]},
+ s:["从来没有|一次（也|都）没有","以前"]},
+
+{ru:"По телевизору обещали сегодня снег, но утром опять пошёл дождь.",
+ ref:["电视上说今天要下雪，可是早上又下雨了。","电视里说今天要下雪，可是早上又下雨了。"],
+ g:[["上说/里说","上说|里说|电视说"],
+    ["будущее 要+下雪","要下雪|会下雪|有雪"],
+    ["可是","可是"],
+    ["又+V了","又下雨了|又下雨"]],
+ v:{e:[["电视"],["说"],["今天"],["下雪"],["早上"],["下雨"]]},
+ s:["上说|里说|电视说","要下雪","可是"]},
+
+{ru:"Сегодня утром заходили сюда двое, но я не знаю, кто это был.",
+ ref:["今天早上来了俩人，可是我不知道他们是谁。","今天早上来了两个人，可是我不知道他们是谁。"],
+ g:[["время впереди","^今天早上|^早上"],
+    ["来了","来了|来过"],
+    ["俩人/两个人","俩（个）？人|两个人"],
+    ["知道…是谁","（不）？知道.{0,4}是谁"]],
+ v:{e:[["今天"],["早上"],["来"],["人","俩人","两个人"],["知道"],["谁"]]},
+ s:["俩|两个人","知道"]},
+
+{ru:"Когда я взглянул, оказалось, что дождь полил как из ведра.",
+ ref:["我一看，雨下得很大了。","我一看，雨下得很大。"],
+ g:[["我一看","我一看"],
+    ["得-конструкция","下得"],
+    ["степень 很大","很大|非常大"],
+    ["了 (изменение состояния)","很大了|下得很大|很大"]],
+ v:{e:[["一看"],["雨"],["下"],["大"]]},
+ s:["下得很大","一看"]},
+
+{ru:"Он, попивая маотай, весело болтает с подругой.",
+ ref:["他一边喝着茅台酒，一边跟女朋友高兴地聊天儿。","他喝着茅台酒，高兴地跟女朋友聊天儿。"],
+ g:[["一边…一边 / V着","一边.{0,8}一边|喝着"],
+    ["茅台酒","茅台酒|茅台"],
+    ["跟…聊天儿","跟.{0,6}聊天儿|聊天儿"],
+    ["地","高兴地|地"]],
+ v:{e:[["一边","喝着"],["喝"],["茅台酒","茅台"],["跟"],["女朋友"],["高兴"],["聊天儿","聊天"]]},
+ s:["一边|喝着","高兴地"]},
+
+{ru:"Я лучше тебя знаю положение дел в деревне.",
+ ref:["我比你了解农村的情况。"],
+ g:[["比","比你"],
+    ["了解","了解"],
+    ["农村","农村"],
+    ["情况","情况"]],
+ v:{e:[["比"],["你"],["了解","知道"],["农村"],["情况"]]},
+ s:["比你了解","情况"]},
+
+{ru:"Он окреп по сравнению с прошлым.",
+ ref:["他比以前健康了。","他比去年健康了。"],
+ g:[["точка отсчёта","比以前|比去年"],
+    ["比","比"],
+    ["健康","健康"],
+    ["了 (изменение состояния)","健康了|更（加）？健康了"]],
+ v:{e:[["以前","去年"],["比"],["健康"]]},
+ s:["比以前|比去年","健康"]},
+
+{ru:"Он выехал на десять минут раньше, чем вчера, но опять опоздал на пятнадцать минут.",
+ ref:["他比昨天早出发了十分钟，但是又迟到了十五分钟。","他出发得比昨天早十分钟，但是又迟到了十五分钟。","他比昨天早出发了十分钟，但是又晚了十五分钟。"],
+ g:[["比昨天","比昨天"],
+    ["«раньше выехал»","早出发了|出发得比昨天早|走得比昨天早|比昨天早（走|出发）"],
+    ["十分钟","十分钟|十来分钟"],
+    ["迟到/晚 + 时长","迟到了？十五分钟|晚了十五分钟"],
+    ["но…又","但是|可是"]],
+ v:{e:[["昨天"],["出发"],["早"],["分钟","分"],["迟到","晚"],["十五"]]},
+ s:["比昨天","迟到|晚了"]}
+];
+
+const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbypVZfkyLBN29cby-9AdcWP5PQTF6aVsBSUri7i_73QP1Kk3dkUVOXDN6bZtY2zEwn7/exec";
+</script>
+<script>
+/* ==================== ЛОГИКА ОЦЕНКИ ==================== */
+const DICT_SET = new Set(DICT);
+const DICT1 = new Set();
+DICT.forEach(w=>{for(const ch of w) DICT1.add(ch);});
+"的了吗呢吧啊吗我都你他她它们这和是在有没不也很之其及与着过得把被让所为于以吗哪呢谁什么怎么怎样多少几".split("").forEach(c=>DICT1.add(c));
+
+const norm = s => (s||"").normalize("NFKC").replace(/[\s\p{P}\p{S}]/gu,"");
+const hasCJK = s => /[\u4e00-\u9fff]/.test(s);
+const r1 = x => Math.round(x*10)/10;
+
+function dice(a,b){
+  a=norm(a); b=norm(b);
+  if(!a.length||!b.length) return 0;
+  if(a===b) return 1;
+  const bg=s=>{const m=new Map();for(let i=0;i<s.length-1;i++){const k=s.slice(i,i+2);m.set(k,(m.get(k)||0)+1);}return m;};
+  const A=bg(a),B=bg(b);let ov=0;
+  for(const [k,v] of A) ov+=Math.min(v,B.get(k)||0);
+  return 2*ov/(a.length-1+b.length-1);
+}
+
+/* число незнакомых иероглифов в ответе (жадная сегментация по словарю) */
+function unknownChars(ans){
+  const s=norm(ans); let unk=0,i=0;
+  outer: while(i<s.length){
+    if(!/[\u4e00-\u9fff]/.test(s[i])){i++;continue;}
+    for(let L=Math.min(6,s.length-i);L>=2;L--){
+      if(DICT_SET.has(s.slice(i,i+L))){i+=L;continue outer;}
+    }
+    if(DICT1.has(s[i])) i++; else {unk++;i++;}
+  }
+  return unk;
+}
+
+/* полноширинные символы в строках-паттернах → ASCII-операторы regex */
+const mkRe = p => new RegExp(p.replace(/（/g,"(").replace(/）/g,")").replace(/？/g,"?").replace(/｜/g,"|"));
+
+function scoreItem(item, ansRaw){
+  const a = norm(ansRaw);
+  /* грамматика: 5 × выполненные/все */
+  let gHit=0;
+  const gDetail = item.g.map(([label,pat])=>{
+    const ok = mkRe(pat).test(a);
+    if(ok) gHit++;
+    return {label, ok};
+  });
+  const g = r1(5*gHit/item.g.length);
+
+  /* лексика: 3 × охват групп (группа засчитана, если найден хоть один вариант)
+     − штраф за незнакомые слова */
+  let cov=0;
+  const vDetail = item.v.e.map(gr=>{
+    const ok = gr.some(w=>a.includes(w));
+    if(ok) cov++;
+    return {w:gr[0], ok};
+  });
+  const unk = unknownChars(ansRaw);
+  const lex = r1(Math.min(3, Math.max(0, 3*(cov/item.v.e.length) - 0.15*unk )));
+
+  /* иероглифика: 1 — чистота написания (все иероглифы законные и читаемые;
+     выбор слов сюда не входит, за него отвечают лексика и стиль) */
+  const sim = Math.max(...item.ref.map(r=>dice(r, ansRaw)));
+  let hz;
+  if(!hasCJK(ansRaw)) hz=0;
+  else if(unk===0 && sim>=0.80) hz=1;
+  else if(unk===0 && sim>=0.60) hz=0.5;
+  else if(unk<=2 && sim>=0.85) hz=0.5;
+  else hz=0.2;
+
+  /* стиль: маркеры книжного регистра */
+  let sHit=0;
+  const sDetail = item.s.map(pat=>{
+    const ok = mkRe(pat).test(a);
+    if(ok) sHit++;
+    return {pat, ok};
+  });
+  const st = item.s.length ? r1(sHit/item.s.length) : 1;
+
+  const total = r1(g+lex+hz+st);
+  return {g, lex, hz, st, total, sim: r1(sim*100), gDetail, vDetail, unk, sDetail};
+}
+
+/* ==================== ПРИЛОЖЕНИЕ ==================== */
+let state = {name:"", group:"", answers: Array(ITEMS.length).fill(""), started:false};
+
+function $(id){return document.getElementById(id);}
+function show(id){["screen-start","screen-test","screen-result","screen-teacher"].forEach(s=>$(s).style.display = (s===id?"block":"none"));window.scrollTo(0,0);}
+
+function saveDraft(){
+  if(!state.started) return;
+  const ta=document.querySelectorAll("#items textarea");
+  ta.forEach((t,i)=>state.answers[i]=t.value);
+  localStorage.setItem("trdraft", JSON.stringify(state));
+}
+function loadDraft(){
+  try{const d=JSON.parse(localStorage.getItem("trdraft")||"null"); if(d&&d.answers) state=d;}catch(e){}
+}
+
+function renderItems(){
+  $("items").innerHTML = ITEMS.map((it,i)=>`
+    <div class="card att">
+      <p class="ru"><b>${i+1}.</b> ${it.ru}</p>
+      <textarea data-i="${i}" placeholder="译成中文…">${state.answers[i]||""}</textarea>
+    </div>`).join("");
+  document.querySelectorAll("#items textarea").forEach(t=>{
+    t.addEventListener("input", saveDraft);
+  });
+}
+
+function renderResult(scores){
+  const mean = r1(scores.reduce((s,x)=>s+x.total,0)/scores.length);
+  $("result-table").innerHTML = `
+    <table>
+      <tr><th>№</th><th>Грамматика /5</th><th>Лексика /3</th><th>Иерогл. /1</th><th>Стиль /1</th><th>Итог /10</th></tr>
+      ${scores.map((s,i)=>`<tr>
+        <td class="num">${i+1}</td>
+        <td>${s.g} <span class="note">(${s.gDetail.filter(d=>d.ok).length}/${s.gDetail.length})</span></td>
+        <td>${s.lex} <span class="note">(${s.vDetail.filter(d=>d.ok).length}/${s.vDetail.length}${s.unk?`, незн. слов: ${s.unk}`:""})</span></td>
+        <td>${s.hz}</td>
+        <td>${s.st}</td>
+        <td class="num"><b>${s.total}</b></td>
+      </tr>`).join("")}
+    </table>`;
+  $("res-mean").textContent = mean;
+  $("res-note").innerHTML = "Результат предварительный: <b>окончательную оценку ставит преподаватель.</b>";
+  $("res-details").innerHTML = "<summary>Подробная разбивка по предложениям</summary>" +
+    scores.map((s,i)=>`
+      <p style="margin-top:10px"><b>${i+1}.</b> ${ITEMS[i].ru}<br>
+      <span class="note">Эталон: ${ITEMS[i].ref[0]}</span><br>
+      Грамматика: ${s.gDetail.map(d=>`${d.ok?"✓":"✗"} ${d.label}`).join(" · ")}<br>
+      Лексика: ${s.vDetail.map(d=>`${d.ok?"✓":"✗"} ${d.w}`).join(" · ")}${s.unk?` · незнакомых иероглифов: ${s.unk}`:""}<br>
+      Иероглифика: ${s.hz}/1 (сходство с эталоном ${s.sim}%) · Стиль: ${s.st}/1 · <b>Итог: ${s.total}/10</b></p>`).join("");
+  return mean;
+}
+</script>
+<script>
+function doFinish(auto){
+  const ta=document.querySelectorAll("#items textarea");
+  ta.forEach((t,i)=>state.answers[i]=t.value);
+  const empty = state.answers.filter(a=>!a.trim()).length;
+  if(!auto && empty>0 && !confirm(`Не переведено предложений: ${empty}. Сдать работу как есть?`)) return;
+
+  const scores = state.answers.map((ans,i)=>scoreItem(ITEMS[i], ans));
+  const mean = renderResult(scores);
+  const sub = {name:state.name, group:state.group, date:new Date().toLocaleString("ru-RU"),
+               mean:mean, answers:state.answers, scores:scores.map(s=>s.total),
+               details:scores.map(s=>({g:s.g,lex:s.lex,hz:s.hz,st:s.st}))};
+  try{
+    const subs = JSON.parse(localStorage.getItem("trsubs")||"[]");
+    subs.push(sub);
+    localStorage.setItem("trsubs", JSON.stringify(subs));
+  }catch(e){}
+  localStorage.removeItem("trdraft");
+  if(GOOGLE_SCRIPT_URL){
+    try{ fetch(GOOGLE_SCRIPT_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body:JSON.stringify({type:"translation_test",name:sub.name,group:sub.group,date:sub.date,mean:sub.mean,
+        scores:sub.scores.join(", "),details:sub.details.map((d,i)=>`${i+1}: грамм.${d.g} лекс.${d.lex} иер.${d.hz} стиль${d.st}`).join(" | "),
+        answers:state.answers.map((a,i)=>`${i+1}. ${a}`).join("\n")})}); }catch(e){}
+  }
+  show("screen-result");
+}
+
+function renderTeacherList(){
+  let subs=[]; try{subs=JSON.parse(localStorage.getItem("trsubs")||"[]");}catch(e){}
+  if(!subs.length){$("teacher-list").innerHTML='<p class="note">Пока нет сданных работ.</p>';return;}
+  $("teacher-list").innerHTML = `<table>
+    <tr><th>Дата</th><th>Студент</th><th>Группа</th><th>Средний</th><th>По предложениям</th></tr>
+    ${subs.map((s,i)=>`<tr>
+      <td>${s.date}</td><td>${s.name||"—"}</td><td>${s.group||"—"}</td>
+      <td class="num"><b>${s.mean}</b></td>
+      <td>${(s.scores||[]).map(x=>x).join(" · ")}</td>
+    </tr>`).join("")}</table>`;
+}
+
+/* защита от копирования русского текста и задания */
+document.addEventListener("copy",e=>{
+  const el=e.target;
+  if(el.closest && el.closest("textarea")) return;
+  if(el.closest && el.closest("#screen-test,#screen-result,#screen-start")) e.preventDefault();
+});
+document.addEventListener("cut",e=>{
+  const el=e.target;
+  if(el.closest && el.closest("textarea")) return;
+  if(el.closest && el.closest("#screen-test,#screen-result,#screen-start")) e.preventDefault();
+});
+document.addEventListener("dragstart",e=>{
+  const el=e.target;
+  if(el.closest && el.closest("textarea")) return;
+  if(el.closest && el.closest("#screen-test,#screen-result,#screen-start")) e.preventDefault();
+});
+
+window.addEventListener("DOMContentLoaded",()=>{
+  loadDraft();
+  if(state.name) $("st-name").value=state.name;
+  if(state.group) $("st-group").value=state.group;
+
+  $("btn-start").onclick=()=>{
+    state.name=$("st-name").value.trim(); state.group=$("st-group").value.trim();
+    if(!state.name){alert("Введите фамилию и имя.");return;}
+    state.started=true;
+    $("test-head").innerHTML=`Студент: <b>${state.name}</b>${state.group?` · группа ${state.group}`:""} · переведите 11 предложений`;
+    renderItems(); saveDraft(); show("screen-test");
+  };
+  $("btn-submit").onclick=()=>doFinish(false);
+  $("link-teacher").onclick=()=>{show("screen-teacher");};
+  $("btn-teacher-login").onclick=()=>{
+    if($("teacher-pass").value==="qiaomu"){$("teacher-gate").classList.add("hidden");$("teacher-body").classList.remove("hidden");renderTeacherList();}
+    else alert("Неверный пароль.");
+  };
+  $("btn-teacher-back").onclick=()=>show("screen-start");
+  $("btn-teacher-clear").onclick=()=>{
+    if(confirm("Удалить все сохранённые работы?")){localStorage.removeItem("trsubs");renderTeacherList();}
+  };
+});
+</script>
+</body>
+</html>
