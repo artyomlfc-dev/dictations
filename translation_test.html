@@ -40,6 +40,8 @@ summary{cursor:pointer;color:var(--accent2);font-size:14px}
 .gr{color:var(--ok)}
 .link{background:none;border:none;color:var(--accent2);cursor:pointer;font-size:13.5px;text-decoration:underline;font-family:inherit}
 #screen-test,#screen-result,#screen-teacher{display:none}
+#timer{color:var(--accent2)}
+#timer.low{color:var(--accent);font-weight:bold}
 .att{user-select:none}
 .hidden{display:none!important}
 .grade-line{font-size:15px;margin:4px 0 14px}
@@ -71,6 +73,7 @@ summary{cursor:pointer;color:var(--accent2);font-size:14px}
   <!-- ТЕСТ -->
   <section id="screen-test">
     <p class="sub" id="test-head"></p>
+    <p id="timer" style="display:none;font-size:15px;margin-bottom:12px">Осталось времени: <b id="timer-text">20:00</b></p>
     <div id="items"></div>
     <button class="btn" id="btn-submit">Сдать работу</button>
     <p class="note" style="margin-top:10px">Черновик сохраняется автоматически в этом браузере.</p>
@@ -84,7 +87,6 @@ summary{cursor:pointer;color:var(--accent2);font-size:14px}
       <div id="result-table"></div>
       <p class="total">Средний балл: <b id="res-mean">–</b> <span class="note">из 10</span></p>
       <p class="note" id="res-note"></p>
-      <details id="res-details"></details>
     </div>
   </section>
 
@@ -322,7 +324,29 @@ function scoreItem(item, ansRaw){
 }
 
 /* ==================== ПРИЛОЖЕНИЕ ==================== */
-let state = {name:"", group:"", answers: Array(ITEMS.length).fill(""), started:false};
+const TEST_MS = 20*60*1000;
+let timerInt = null;
+function startTimer(msLeft){
+  const deadline = Date.now()+msLeft;
+  state.deadline = deadline;
+  const t=$("timer"), tt=$("timer-text");
+  t.style.display="block";
+  const tick=()=>{
+    const left=deadline-Date.now();
+    if(left<=0){stopTimer();doFinish(true);return;}
+    const m=Math.floor(left/60000), s=Math.floor(left%60000/1000);
+    tt.textContent=`${m}:${String(s).padStart(2,"0")}`;
+    t.classList.toggle("low", left<=5*60000);
+  };
+  tick();
+  timerInt=setInterval(tick,1000);
+}
+function stopTimer(){
+  if(timerInt){clearInterval(timerInt);timerInt=null;}
+  $("timer").style.display="none";
+}
+
+let state = {name:"", group:"", answers: Array(ITEMS.length).fill(""), started:false, deadline:null};
 
 function $(id){return document.getElementById(id);}
 function show(id){["screen-start","screen-test","screen-result","screen-teacher"].forEach(s=>$(s).style.display = (s===id?"block":"none"));window.scrollTo(0,0);}
@@ -364,18 +388,12 @@ function renderResult(scores){
     </table>`;
   $("res-mean").textContent = mean;
   $("res-note").innerHTML = "Результат предварительный: <b>окончательную оценку ставит преподаватель.</b>";
-  $("res-details").innerHTML = "<summary>Подробная разбивка по предложениям</summary>" +
-    scores.map((s,i)=>`
-      <p style="margin-top:10px"><b>${i+1}.</b> ${ITEMS[i].ru}<br>
-      <span class="note">Эталон: ${ITEMS[i].ref[0]}</span><br>
-      Грамматика: ${s.gDetail.map(d=>`${d.ok?"✓":"✗"} ${d.label}`).join(" · ")}<br>
-      Лексика: ${s.vDetail.map(d=>`${d.ok?"✓":"✗"} ${d.w}`).join(" · ")}${s.unk?` · незнакомых иероглифов: ${s.unk}`:""}<br>
-      Иероглифика: ${s.hz}/1 (сходство с эталоном ${s.sim}%) · Стиль: ${s.st}/1 · <b>Итог: ${s.total}/10</b></p>`).join("");
   return mean;
 }
 </script>
 <script>
 function doFinish(auto){
+  stopTimer();
   const ta=document.querySelectorAll("#items textarea");
   ta.forEach((t,i)=>state.answers[i]=t.value);
   const empty = state.answers.filter(a=>!a.trim()).length;
@@ -440,7 +458,10 @@ window.addEventListener("DOMContentLoaded",()=>{
     if(!state.name){alert("Введите фамилию и имя.");return;}
     state.started=true;
     $("test-head").innerHTML=`Студент: <b>${state.name}</b>${state.group?` · группа ${state.group}`:""} · переведите 11 предложений`;
-    renderItems(); saveDraft(); show("screen-test");
+    renderItems();
+    if(state.deadline && state.deadline>Date.now()) startTimer(state.deadline-Date.now());
+    else startTimer(TEST_MS);
+    saveDraft(); show("screen-test");
   };
   $("btn-submit").onclick=()=>doFinish(false);
   $("link-teacher").onclick=()=>{show("screen-teacher");};
